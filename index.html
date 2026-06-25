@@ -55,71 +55,74 @@
 </div>
 
 <script>
-// Same scenarios as before
+// Scenarios with explicit numerator and denominator for precision
 const scenarios = [
   {
     desc: "A bag contains 6 red and 4 blue marbles. One is drawn at random.",
     A: "The marble is red.",
     B: "The marble is blue.",
-    pA: 6/10,
-    pB: 4/10,
+    pA_num: 6, pA_den: 10,
+    pB_num: 4, pB_den: 10,
     exclusive: true,
-    overlap: 0,
+    overlap_num: 0, overlap_den: 1
   },
   {
     desc: "A dice is rolled.",
     A: "You get a number less than 4.",
     B: "You get an even number.",
-    pA: 3/6,
-    pB: 3/6,
+    pA_num: 3, pA_den: 6,
+    pB_num: 3, pB_den: 6,
     exclusive: false,
-    overlap: 2/6,
+    overlap_num: 2, overlap_den: 6
   },
   {
     desc: "A card is drawn at random from a deck of 52.",
     A: "The card is a heart.",
     B: "The card is a red card.",
-    pA: 13/52,
-    pB: 26/52,
+    pA_num: 13, pA_den: 52,
+    pB_num: 26, pB_den: 52,
     exclusive: false,
-    overlap: 13/52,
+    overlap_num: 13, overlap_den: 52
   },
   {
     desc: "One student is randomly selected from a team. There are 3 boys and 7 girls.",
     A: "The student is a boy.",
     B: "The student is a girl.",
-    pA: 3/10,
-    pB: 7/10,
+    pA_num: 3, pA_den: 10,
+    pB_num: 7, pB_den: 10,
     exclusive: true,
-    overlap: 0,
+    overlap_num: 0, overlap_den: 1
   },
   {
     desc: "Spin a wheel number 1–5.",
     A: "Spinner lands on an odd number.",
     B: "Spinner lands on a number less than 4.",
-    pA: 3/5,
-    pB: 3/5,
+    pA_num: 3, pA_den: 5,
+    pB_num: 3, pB_den: 5,
     exclusive: false,
-    overlap: 2/5,
+    overlap_num: 2, overlap_den: 5
   },
   {
     desc: "Draw a card from a deck of 52.",
     A: "Card is a King.",
     B: "Card is a Diamond.",
-    pA: 4/52,
-    pB: 13/52,
+    pA_num: 4, pA_den: 52,
+    pB_num: 13, pB_den: 52,
     exclusive: false,
-    overlap: 1/52,
+    overlap_num: 1, overlap_den: 52
   }
 ];
 
-// Convert decimal to fraction string (e.g. 0.25 -> "1/4")
-// Using simple algorithm based on continued fractions, limited denominator max 1000
+// Helper: convert fraction to decimal
+function fracToDec(num, den) {
+  return den === 0 ? 0 : num / den;
+}
+
+// Same decimalToFraction and fraction formatting functions as before (unchanged):
 function decimalToFraction(decimal) {
   if (decimal === 0) return "0";
   if (decimal === 1) return "1";
 
-  // Handle very close to integers
   let epsilon = 1e-8;
   if (Math.abs(decimal - Math.round(decimal)) < epsilon) return Math.round(decimal).toString();
 
@@ -137,13 +140,8 @@ function decimalToFraction(decimal) {
       if (minError < epsilon) break;
     }
   }
-  // Simplify fraction
   function gcd(a, b) {
-    while(b) {
-      let t = b;
-      b = a % b;
-      a = t;
-    }
+    while(b) { let t = b; b = a % b; a = t; }
     return a;
   }
   let g = gcd(numerator, denominator);
@@ -155,7 +153,6 @@ function decimalToFraction(decimal) {
 }
 
 function fractionOrPercent(decimal) {
-  // Try to provide fraction if denominator <= 20, else percent
   let frac = decimalToFraction(decimal);
   if (frac.includes('/') && parseInt(frac.split('/')[1]) <= 20) {
     return frac;
@@ -165,12 +162,10 @@ function fractionOrPercent(decimal) {
 }
 
 function fractionOrPercentWithPercent(decimal) {
-  // Used for venn diagram labels - show fraction if simple, else percentage with 1 dp
   return fractionOrPercent(decimal);
 }
 
-// Existing helper functions
-
+// Parsing input + other code unchanged
 function fractionToDecimal(str) {
   if (!str.includes('/')) return NaN;
   const parts = str.split('/');
@@ -198,7 +193,7 @@ function parseProbabilityInput(input) {
   let num = parseFloat(val);
   if (isNaN(num)) return NaN;
   if(num < 0) return NaN;
-  if(num > 1) return num / 100; // treat as percent if > 1 but < 100
+  if(num > 1) return num / 100;
   return num;
 }
 
@@ -237,19 +232,19 @@ document.getElementById("submit-mutual").onclick = function() {
 
 document.getElementById("submit-prob").onclick = function() {
   if (!currScenario) return;
-  const correct = currScenario.pA + currScenario.pB - (currScenario.overlap || 0);
+  const pA = fracToDec(currScenario.pA_num, currScenario.pA_den);
+  const pB = fracToDec(currScenario.pB_num, currScenario.pB_den);
+  const overlap = fracToDec(currScenario.overlap_num, currScenario.overlap_den);
+  const correct = pA + pB - overlap;
   let userRaw = document.getElementById("prob-input").value.trim();
   let userProb = parseProbabilityInput(userRaw);
 
-  // Accept wording: "seven out of ten", "3 out of 5", etc.
   if (isNaN(userProb)) {
     userRaw = userRaw.replace(/out of/gi,"/").replace(/\s/g,"");
     userProb = parseProbabilityInput(userRaw);
   }
 
-  // Accept whole numbers as percentages if between 1 and 100
   if (isNaN(userProb) && /^[a-z]+$/i.test(userRaw)) {
-    // Simple conversion for "no chance"/"certain"/"half"/"even chance"
     if (userRaw.includes("certain")) userProb = 1;
     else if (userRaw.includes("no chance")) userProb = 0;
     else if (userRaw.includes("even chance") || userRaw.includes("half")) userProb = 0.5;
@@ -274,10 +269,45 @@ document.getElementById("new-scenario").onclick = newScenario;
 
 function drawVenn(userProb) {
   if (!currScenario) return;
-  const pAonly = currScenario.pA - (currScenario.overlap || 0);
-  const pBonly = currScenario.pB - (currScenario.overlap || 0);
-  const overlap = currScenario.overlap || 0;
-  const neither = 1 - (pAonly + pBonly + overlap);
+
+  // Use exact fractions for calculations
+  const pAonly_num = currScenario.pA_num * currScenario.overlap_den - currScenario.overlap_num * currScenario.pA_den;
+  const pAonly_den = currScenario.pA_den * currScenario.overlap_den;
+
+  const pBonly_num = currScenario.pB_num * currScenario.overlap_den - currScenario.overlap_num * currScenario.pB_den;
+  const pBonly_den = currScenario.pB_den * currScenario.overlap_den;
+
+  const overlap_num = currScenario.overlap_num;
+  const overlap_den = currScenario.overlap_den;
+
+  // Calculate common denominator for all parts to compute decimal values precisely
+  // Find lcm of denominators for consistent scaling
+  function lcm(a,b){return a*b / gcd(a,b);}
+  function gcd(a,b){while(b){[a,b] = [b,a%b];}return a;}
+
+  let denSet = [pAonly_den, pBonly_den, overlap_den];
+  let commonDen = denSet.reduce(lcm);
+
+  // Convert each fraction to common denominator numerator
+  let pAonly_adj = pAonly_num * (commonDen / pAonly_den);
+  let pBonly_adj = pBonly_num * (commonDen / pBonly_den);
+  let overlap_adj = overlap_num * (commonDen / overlap_den);
+
+  let totalNum = commonDen;
+  let neither_adj = totalNum - (pAonly_adj + pBonly_adj + overlap_adj);
+
+  // Convert back to decimals for display in venn
+  const pAonly = pAonly_adj / totalNum;
+  const pBonly = pBonly_adj / totalNum;
+  const overlap = overlap_adj / totalNum;
+  const neither = neither_adj / totalNum;
+
+  // Safety fix for very small negative values due to rounding (~-1e-16)
+  function fixNegZero(x) {return x < 0 && x > -1e-12 ? 0 : x;}
+  const Aonly = fixNegZero(pAonly);
+  const Bonly = fixNegZero(pBonly);
+  const Both = fixNegZero(overlap);
+  const Neither = fixNegZero(neither);
 
   const layout = {
     xaxis: {range:[0,4], showgrid:false, zeroline:false, showticklabels:false},
@@ -293,11 +323,11 @@ function drawVenn(userProb) {
     margin: {t: 60, l: 40, r: 40, b: 40},
     showlegend:false,
     annotations: [
-      {x:1.1, y:1.85, text:`A only:<br><b>${fractionOrPercentWithPercent(pAonly)}</b>`, showarrow:false, font:{color:'#2980b9',size:14}},
-      {x:2.9, y:1.85, text:`B only:<br><b>${fractionOrPercentWithPercent(pBonly)}</b>`, showarrow:false, font:{color:'#27ae60',size:14}},
-      {x:2.0, y:1.5, text:`Both:<br><b>${fractionOrPercentWithPercent(overlap)}</b>`, showarrow:false, font:{color:'#b7950b',size:14}},
+      {x:1.1, y:1.85, text:`A only:<br><b>${fractionOrPercentWithPercent(Aonly)}</b>`, showarrow:false, font:{color:'#2980b9',size:14}},
+      {x:2.9, y:1.85, text:`B only:<br><b>${fractionOrPercentWithPercent(Bonly)}</b>`, showarrow:false, font:{color:'#27ae60',size:14}},
+      {x:2.0, y:1.5, text:`Both:<br><b>${fractionOrPercentWithPercent(Both)}</b>`, showarrow:false, font:{color:'#b7950b',size:14}},
       {x:0.4, y:2.5, text:`Total (100%)`, showarrow:false, font:{color:'#7f8c8d', size:16,family:'Arial Black'}},
-      {x:3.4, y:0.5, text:`Neither:<br><b>${fractionOrPercentWithPercent(neither)}</b>`, showarrow:false, font:{color:'#7f8c8d',size:14}},
+      {x:3.4, y:0.5, text:`Neither:<br><b>${fractionOrPercentWithPercent(Neither)}</b>`, showarrow:false, font:{color:'#7f8c8d',size:14}},
       {x:2, y:0.3, text: userProb !== undefined ? `<b>Your answer:<br>${fractionOrPercentWithPercent(userProb)}</b>` : '', showarrow:false, font:{color:userProb!==undefined ? '#2980b9' : 'transparent',size:16}}
     ]
   };
