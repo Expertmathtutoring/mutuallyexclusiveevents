@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Probability Learning Game: Mutually Exclusive Events</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  body { font-family: Arial, sans-serif; background: #eef6fa; max-width: 700px; margin: 24px auto; }
+  h1, h2 { color: #2980b9; text-align: center; }
+  .section { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px #b1c7db4d; padding: 24px; }
+  .game-area { margin-top: 24px; }
+  .event-list { margin: 18px 0; padding: 0; }
+  .event-item { margin-bottom: 10px; }
+  .input-row { margin: 15px 0; }
+  button { background: #2980b9; color: #fff; border: none; border-radius: 5px; padding: 8px 18px; font-size: 1rem; cursor: pointer; }
+  button:hover { background: #21618c; }
+  .correct { color: green; font-weight: bold; }
+  .incorrect { color: red; font-weight: bold; }
+  .feedback { margin: 12px 0; font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>Probability Learning Game</h1>
+<div class="section game-area">
+  <h2>Mutually Exclusive & Non-Mutually Exclusive Events</h2>
+  <div id="scenario-desc" style="margin-bottom:12px;"></div>
+  <ul id="event-list" class="event-list"></ul>
+  <div class="input-row">
+    <label><b>Are events A and B <u>mutually exclusive</u>?</b></label><br>
+    <input type="radio" name="exclusive" id="mutualYes" value="yes"><label for="mutualYes">Yes</label>
+    <input type="radio" name="exclusive" id="mutualNo" value="no"><label for="mutualNo">No</label>
+    <button id="submit-mutual">Check</button>
+    <span id="mutual-feedback" class="feedback"></span>
+  </div>
+  <div class="input-row">
+    <label class="label" for="prob-input"><b>What is the probability of A OR B happening?</b></label>
+    <input type="text" id="prob-input" placeholder="e.g. 0.7, 7/10, 70%" style="width:120px;" />
+    <button id="submit-prob">Check</button>
+    <span id="prob-feedback" class="feedback"></span>
+  </div>
+  <button id="new-scenario" style="margin-top:16px;">New Scenario</button>
+</div>
+<script>
+const scenarios = [
+  {
+    desc: "A bag contains 6 red and 4 blue marbles. One is drawn at random.",
+    A: "The marble is red.",
+    B: "The marble is blue.",
+    pA: 6/10,
+    pB: 4/10,
+    exclusive: true,
+    solution: (6/10 + 4/10)
+  },
+  {
+    desc: "A dice is rolled.",
+    A: "You get a number less than 4.",
+    B: "You get an even number.",
+    pA: 3/6,
+    pB: 3/6,
+    exclusive: false,
+    overlap: 2/6,
+    solution: 3/6 + 3/6 - 2/6
+  },
+  {
+    desc: "A card is drawn at random from a deck of 52.",
+    A: "The card is a heart.",
+    B: "The card is a red card.",
+    pA: 13/52,
+    pB: 26/52,
+    exclusive: false,
+    overlap: 13/52,
+    solution: 13/52 + 26/52 - 13/52
+  },
+  {
+    desc: "One student is randomly selected from a team. There are 3 boys and 7 girls.",
+    A: "The student is a boy.",
+    B: "The student is a girl.",
+    pA: 3/10,
+    pB: 7/10,
+    exclusive: true,
+    solution: 3/10 + 7/10
+  },
+  {
+    desc: "Spin a wheel number 1–5.",
+    A: "Spinner lands on an odd number.",
+    B: "Spinner lands on a number less than 4.",
+    pA: 3/5,
+    pB: 3/5,
+    exclusive: false,
+    overlap: 2/5,
+    solution: 3/5 + 3/5 - 2/5
+  },
+  {
+    desc: "Draw a card from a deck of 52.",
+    A: "Card is a King.",
+    B: "Card is a Diamond.",
+    pA: 4/52,
+    pB: 13/52,
+    exclusive: false,
+    overlap: 1/52,
+    solution: 4/52 + 13/52 - 1/52
+  }
+];
+
+function fractionToDecimal(str) {
+  if (!str.includes('/')) return NaN;
+  const parts = str.split('/');
+  if(parts.length !== 2) return NaN;
+  const numerator = parseFloat(parts[0]);
+  const denominator = parseFloat(parts[1]);
+  if (isNaN(numerator) || isNaN(denominator) || denominator === 0) return NaN;
+  return numerator/denominator;
+}
+
+function parseProbabilityInput(input) {
+  let val = input.trim().toLowerCase();
+  if (val === '') return NaN;
+  if (val.endsWith('%')) {
+    val = val.slice(0, -1);
+    let p = parseFloat(val);
+    if (isNaN(p)) return NaN;
+    return p / 100;
+  }
+  if (val.includes('/')) {
+    let frac = fractionToDecimal(val);
+    if (!isNaN(frac)) return frac;
+    return NaN;
+  }
+  let num = parseFloat(val);
+  if (isNaN(num)) return NaN;
+  if(num < 0) return NaN;
+  if(num > 1) return num / 100; // treat as percent if 0 < num < 100
+  return num;
+}
+
+// Pick random scenario
+let currScenario = null;
+function newScenario() {
+  currScenario = scenarios[Math.floor(Math.random()*scenarios.length)];
+  document.getElementById("scenario-desc").innerHTML =
+    `<b>${currScenario.desc}</b>`;
+  document.getElementById("event-list").innerHTML =
+    `<li class="event-item"><b>Event A:</b> ${currScenario.A}</li>
+     <li class="event-item"><b>Event B:</b> ${currScenario.B}</li>`;
+  document.getElementById("mutualYes").checked = false;
+  document.getElementById("mutualNo").checked = false;
+  document.getElementById("prob-input").value = "";
+  document.getElementById("mutual-feedback").textContent = "";
+  document.getElementById("prob-feedback").textContent = "";
+}
+
+document.getElementById("submit-mutual").onclick = function() {
+  const sel = document.querySelector('input[name="exclusive"]:checked');
+  if (!sel) {
+    document.getElementById("mutual-feedback").textContent = "Select Yes or No!";
+    document.getElementById("mutual-feedback").className = "feedback incorrect";
+    return;
+  }
+  const user = sel.value;
+  if ((user === "yes" && currScenario.exclusive) || (user === "no" && !currScenario.exclusive)) {
+    document.getElementById("mutual-feedback").textContent = "🎉 Correct!";
+    document.getElementById("mutual-feedback").className = "feedback correct";
+  } else {
+    document.getElementById("mutual-feedback").textContent = "❌ Try again!";
+    document.getElementById("mutual-feedback").className = "feedback incorrect";
+  }
+};
+
+document.getElementById("submit-prob").onclick = function() {
+  if (!currScenario) return;
+  const correct = currScenario.solution;
+  let userRaw = document.getElementById("prob-input").value.trim();
+  let userProb = parseProbabilityInput(userRaw);
+
+  // Accept wording: "seven out of ten", "3 out of 5", etc.
+  if (isNaN(userProb)) {
+    userRaw = userRaw.replace(/out of/gi,"/").replace(/\s/g,"");
+    userProb = parseProbabilityInput(userRaw);
+  }
+
+  // Accept whole numbers as percentages if between 1 and 100
+  if (isNaN(userProb) && /^[a-z]+$/i.test(userRaw)) {
+    // Simple conversion for "no chance"/"certain"/"half"/"even chance"
+    if (userRaw.includes("certain")) userProb = 1;
+    else if (userRaw.includes("no chance")) userProb = 0;
+    else if (userRaw.includes("even chance") || userRaw.includes("half")) userProb = 0.5;
+  }
+  if (isNaN(userProb)) {
+    document.getElementById('prob-feedback').textContent = "Please enter a probability (decimal, fraction, percentage or wording like 'half').";
+    document.getElementById('prob-feedback').className = "feedback incorrect";
+    return;
+  }
+  if (Math.abs(userProb - correct) <= 0.02) {
+    document.getElementById('prob-feedback').textContent = "🎉 Correct!";
+    document.getElementById('prob-feedback').className = "feedback correct";
+  } else {
+    document.getElementById('prob-feedback').textContent = "❌ Incorrect, try again! Tip: If events are not mutually exclusive, remember to subtract overlap.";
+    document.getElementById('prob-feedback').className = "feedback incorrect";
+  }
+};
+
+document.getElementById("new-scenario").onclick = newScenario;
+newScenario();
+</script>
+</body>
+</html>
