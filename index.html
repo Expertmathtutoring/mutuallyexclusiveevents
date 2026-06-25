@@ -55,6 +55,7 @@
 </div>
 
 <script>
+// Same scenarios as before
 const scenarios = [
   {
     desc: "A bag contains 6 red and 4 blue marbles. One is drawn at random.",
@@ -111,6 +112,64 @@ const scenarios = [
     overlap: 1/52,
   }
 ];
+
+// Convert decimal to fraction string (e.g. 0.25 -> "1/4")
+// Using simple algorithm based on continued fractions, limited denominator max 1000
+function decimalToFraction(decimal) {
+  if (decimal === 0) return "0";
+  if (decimal === 1) return "1";
+
+  // Handle very close to integers
+  let epsilon = 1e-8;
+  if (Math.abs(decimal - Math.round(decimal)) < epsilon) return Math.round(decimal).toString();
+
+  let numerator = 1;
+  let denominator = 1;
+  let minError = Math.abs(decimal - numerator/denominator);
+
+  for (let denom = 1; denom <= 1000; denom++) {
+    let num = Math.round(decimal * denom);
+    let error = Math.abs(decimal - num/denom);
+    if (error < minError) {
+      minError = error;
+      numerator = num;
+      denominator = denom;
+      if (minError < epsilon) break;
+    }
+  }
+  // Simplify fraction
+  function gcd(a, b) {
+    while(b) {
+      let t = b;
+      b = a % b;
+      a = t;
+    }
+    return a;
+  }
+  let g = gcd(numerator, denominator);
+  numerator /= g;
+  denominator /= g;
+
+  if (denominator === 1) return numerator.toString();
+  return numerator + "/" + denominator;
+}
+
+function fractionOrPercent(decimal) {
+  // Try to provide fraction if denominator <= 20, else percent
+  let frac = decimalToFraction(decimal);
+  if (frac.includes('/') && parseInt(frac.split('/')[1]) <= 20) {
+    return frac;
+  } else {
+    return (decimal*100).toFixed(1) + "%";
+  }
+}
+
+function fractionOrPercentWithPercent(decimal) {
+  // Used for venn diagram labels - show fraction if simple, else percentage with 1 dp
+  return fractionOrPercent(decimal);
+}
+
+// Existing helper functions
 
 function fractionToDecimal(str) {
   if (!str.includes('/')) return NaN;
@@ -234,12 +293,12 @@ function drawVenn(userProb) {
     margin: {t: 60, l: 40, r: 40, b: 40},
     showlegend:false,
     annotations: [
-      {x:1.1, y:1.85, text:`A only:<br><b>${(pAonly*100).toFixed(1)}%</b>`, showarrow:false, font:{color:'#2980b9',size:14}},
-      {x:2.9, y:1.85, text:`B only:<br><b>${(pBonly*100).toFixed(1)}%</b>`, showarrow:false, font:{color:'#27ae60',size:14}},
-      {x:2.0, y:1.5, text:`Both:<br><b>${(overlap*100).toFixed(1)}%</b>`, showarrow:false, font:{color:'#b7950b',size:14}},
+      {x:1.1, y:1.85, text:`A only:<br><b>${fractionOrPercentWithPercent(pAonly)}</b>`, showarrow:false, font:{color:'#2980b9',size:14}},
+      {x:2.9, y:1.85, text:`B only:<br><b>${fractionOrPercentWithPercent(pBonly)}</b>`, showarrow:false, font:{color:'#27ae60',size:14}},
+      {x:2.0, y:1.5, text:`Both:<br><b>${fractionOrPercentWithPercent(overlap)}</b>`, showarrow:false, font:{color:'#b7950b',size:14}},
       {x:0.4, y:2.5, text:`Total (100%)`, showarrow:false, font:{color:'#7f8c8d', size:16,family:'Arial Black'}},
-      {x:3.4, y:0.5, text:`Neither:<br><b>${(neither*100).toFixed(1)}%</b>`, showarrow:false, font:{color:'#7f8c8d',size:14}},
-      {x:2, y:0.3, text: userProb !== undefined ? `<b>Your answer:<br>${(userProb*100).toFixed(1)}%</b>` : '', showarrow:false, font:{color:userProb!==undefined ? '#2980b9' : 'transparent',size:16}}
+      {x:3.4, y:0.5, text:`Neither:<br><b>${fractionOrPercentWithPercent(neither)}</b>`, showarrow:false, font:{color:'#7f8c8d',size:14}},
+      {x:2, y:0.3, text: userProb !== undefined ? `<b>Your answer:<br>${fractionOrPercentWithPercent(userProb)}</b>` : '', showarrow:false, font:{color:userProb!==undefined ? '#2980b9' : 'transparent',size:16}}
     ]
   };
   Plotly.newPlot('venn-plot', [], layout, {displayModeBar: false, responsive: true});
