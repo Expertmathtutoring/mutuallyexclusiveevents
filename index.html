@@ -4,12 +4,14 @@
 <meta charset="UTF-8" />
 <title>Probability Learning Game: Mutually Exclusive Events</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
 <style>
-  body { font-family: Arial, sans-serif; background: #eef6fa; max-width: 700px; margin: 24px auto; }
+  body { font-family: Arial, sans-serif; background: #eef6fa; max-width: 900px; margin: 24px auto; }
   h1, h2 { color: #2980b9; text-align: center; }
-  .section { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px #b1c7db4d; padding: 24px; }
-  .game-area { margin-top: 24px; }
-  .event-list { margin: 18px 0; padding: 0; }
+  .section { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px #b1c7db4d; padding: 24px; display: flex; flex-wrap: wrap; gap: 24px; }
+  .game-area { flex: 1 1 380px; }
+  .venn-area { flex: 1 1 460px; min-width: 320px; }
+  .event-list { margin: 18px 0; padding-left: 20px; }
   .event-item { margin-bottom: 10px; }
   .input-row { margin: 15px 0; }
   button { background: #2980b9; color: #fff; border: none; border-radius: 5px; padding: 8px 18px; font-size: 1rem; cursor: pointer; }
@@ -17,29 +19,41 @@
   .correct { color: green; font-weight: bold; }
   .incorrect { color: red; font-weight: bold; }
   .feedback { margin: 12px 0; font-weight: bold; }
+  #venn-plot { width: 100%; height: 300px; }
+  @media (max-width: 720px){
+    .section { flex-direction: column; }
+    .game-area, .venn-area { min-width: 100%; }
+  }
 </style>
 </head>
 <body>
 <h1>Probability Learning Game</h1>
-<div class="section game-area">
-  <h2>Mutually Exclusive & Non-Mutually Exclusive Events</h2>
-  <div id="scenario-desc" style="margin-bottom:12px;"></div>
-  <ul id="event-list" class="event-list"></ul>
-  <div class="input-row">
-    <label><b>Are events A and B <u>mutually exclusive</u>?</b></label><br>
-    <input type="radio" name="exclusive" id="mutualYes" value="yes"><label for="mutualYes">Yes</label>
-    <input type="radio" name="exclusive" id="mutualNo" value="no"><label for="mutualNo">No</label>
-    <button id="submit-mutual">Check</button>
-    <span id="mutual-feedback" class="feedback"></span>
+<div class="section">
+  <div class="game-area">
+    <h2>Mutually Exclusive & Non-Mutually Exclusive Events</h2>
+    <div id="scenario-desc" style="margin-bottom:12px;"></div>
+    <ul id="event-list" class="event-list"></ul>
+    <div class="input-row">
+      <label><b>Are events A and B <u>mutually exclusive</u>?</b></label><br>
+      <input type="radio" name="exclusive" id="mutualYes" value="yes"><label for="mutualYes">Yes</label>
+      <input type="radio" name="exclusive" id="mutualNo" value="no"><label for="mutualNo">No</label>
+      <button id="submit-mutual">Check</button>
+      <span id="mutual-feedback" class="feedback"></span>
+    </div>
+    <div class="input-row">
+      <label class="label" for="prob-input"><b>What is the probability of A OR B happening?</b></label><br>
+      <input type="text" id="prob-input" placeholder="e.g. 0.7, 7/10, 70%" style="width:120px;" />
+      <button id="submit-prob">Check</button>
+      <span id="prob-feedback" class="feedback"></span>
+    </div>
+    <button id="new-scenario" style="margin-top:16px;">New Scenario</button>
   </div>
-  <div class="input-row">
-    <label class="label" for="prob-input"><b>What is the probability of A OR B happening?</b></label>
-    <input type="text" id="prob-input" placeholder="e.g. 0.7, 7/10, 70%" style="width:120px;" />
-    <button id="submit-prob">Check</button>
-    <span id="prob-feedback" class="feedback"></span>
+  <div class="venn-area">
+    <h2>Venn Diagram</h2>
+    <div id="venn-plot" aria-label="Venn diagram plot"></div>
   </div>
-  <button id="new-scenario" style="margin-top:16px;">New Scenario</button>
 </div>
+
 <script>
 const scenarios = [
   {
@@ -49,7 +63,7 @@ const scenarios = [
     pA: 6/10,
     pB: 4/10,
     exclusive: true,
-    solution: (6/10 + 4/10)
+    overlap: 0,
   },
   {
     desc: "A dice is rolled.",
@@ -59,7 +73,6 @@ const scenarios = [
     pB: 3/6,
     exclusive: false,
     overlap: 2/6,
-    solution: 3/6 + 3/6 - 2/6
   },
   {
     desc: "A card is drawn at random from a deck of 52.",
@@ -69,7 +82,6 @@ const scenarios = [
     pB: 26/52,
     exclusive: false,
     overlap: 13/52,
-    solution: 13/52 + 26/52 - 13/52
   },
   {
     desc: "One student is randomly selected from a team. There are 3 boys and 7 girls.",
@@ -78,7 +90,7 @@ const scenarios = [
     pA: 3/10,
     pB: 7/10,
     exclusive: true,
-    solution: 3/10 + 7/10
+    overlap: 0,
   },
   {
     desc: "Spin a wheel number 1–5.",
@@ -88,7 +100,6 @@ const scenarios = [
     pB: 3/5,
     exclusive: false,
     overlap: 2/5,
-    solution: 3/5 + 3/5 - 2/5
   },
   {
     desc: "Draw a card from a deck of 52.",
@@ -98,7 +109,6 @@ const scenarios = [
     pB: 13/52,
     exclusive: false,
     overlap: 1/52,
-    solution: 4/52 + 13/52 - 1/52
   }
 ];
 
@@ -129,11 +139,10 @@ function parseProbabilityInput(input) {
   let num = parseFloat(val);
   if (isNaN(num)) return NaN;
   if(num < 0) return NaN;
-  if(num > 1) return num / 100; // treat as percent if 0 < num < 100
+  if(num > 1) return num / 100; // treat as percent if > 1 but < 100
   return num;
 }
 
-// Pick random scenario
 let currScenario = null;
 function newScenario() {
   currScenario = scenarios[Math.floor(Math.random()*scenarios.length)];
@@ -147,6 +156,7 @@ function newScenario() {
   document.getElementById("prob-input").value = "";
   document.getElementById("mutual-feedback").textContent = "";
   document.getElementById("prob-feedback").textContent = "";
+  drawVenn(); // clear venn on new scenario
 }
 
 document.getElementById("submit-mutual").onclick = function() {
@@ -168,7 +178,7 @@ document.getElementById("submit-mutual").onclick = function() {
 
 document.getElementById("submit-prob").onclick = function() {
   if (!currScenario) return;
-  const correct = currScenario.solution;
+  const correct = currScenario.pA + currScenario.pB - (currScenario.overlap || 0);
   let userRaw = document.getElementById("prob-input").value.trim();
   let userProb = parseProbabilityInput(userRaw);
 
@@ -188,6 +198,7 @@ document.getElementById("submit-prob").onclick = function() {
   if (isNaN(userProb)) {
     document.getElementById('prob-feedback').textContent = "Please enter a probability (decimal, fraction, percentage or wording like 'half').";
     document.getElementById('prob-feedback').className = "feedback incorrect";
+    clearVenn();
     return;
   }
   if (Math.abs(userProb - correct) <= 0.02) {
@@ -197,10 +208,48 @@ document.getElementById("submit-prob").onclick = function() {
     document.getElementById('prob-feedback').textContent = "❌ Incorrect, try again! Tip: If events are not mutually exclusive, remember to subtract overlap.";
     document.getElementById('prob-feedback').className = "feedback incorrect";
   }
+  drawVenn(userProb);
 };
 
 document.getElementById("new-scenario").onclick = newScenario;
-newScenario();
+
+function drawVenn(userProb) {
+  if (!currScenario) return;
+  const pAonly = currScenario.pA - (currScenario.overlap || 0);
+  const pBonly = currScenario.pB - (currScenario.overlap || 0);
+  const overlap = currScenario.overlap || 0;
+  const neither = 1 - (pAonly + pBonly + overlap);
+
+  const layout = {
+    xaxis: {range:[0,4], showgrid:false, zeroline:false, showticklabels:false},
+    yaxis: {range:[0,3], showgrid:false, zeroline:false, showticklabels:false},
+    shapes: [
+      {type:'rect', xref:'x', yref:'y', x0:0.2, y0:0.4, x1:3.8, y1:2.6,
+       line: {color:'#7f8c8d', width:2}, fillcolor:'rgba(200,200,200,0.15)', layer:'below'},
+      {type:'circle', xref:'x', yref:'y', x0:0.8, y0:0.8, x1:2.4, y1:2.4,
+       line: {color:'#2980b9', width:3}, fillcolor:'rgba(41,128,185,0.3)', layer:'below'},
+      {type:'circle', xref:'x', yref:'y', x0:1.6, y0:0.8, x1:3.2, y1:2.4,
+       line: {color:'#27ae60', width:3}, fillcolor:'rgba(39,174,96,0.3)', layer:'below'}
+    ],
+    margin: {t: 60, l: 40, r: 40, b: 40},
+    showlegend:false,
+    annotations: [
+      {x:1.1, y:1.85, text:`A only:<br><b>${(pAonly*100).toFixed(1)}%</b>`, showarrow:false, font:{color:'#2980b9',size:14}},
+      {x:2.9, y:1.85, text:`B only:<br><b>${(pBonly*100).toFixed(1)}%</b>`, showarrow:false, font:{color:'#27ae60',size:14}},
+      {x:2.0, y:1.5, text:`Both:<br><b>${(overlap*100).toFixed(1)}%</b>`, showarrow:false, font:{color:'#b7950b',size:14}},
+      {x:0.4, y:2.5, text:`Total (100%)`, showarrow:false, font:{color:'#7f8c8d', size:16,family:'Arial Black'}},
+      {x:3.4, y:0.5, text:`Neither:<br><b>${(neither*100).toFixed(1)}%</b>`, showarrow:false, font:{color:'#7f8c8d',size:14}},
+      {x:2, y:0.3, text: userProb !== undefined ? `<b>Your answer:<br>${(userProb*100).toFixed(1)}%</b>` : '', showarrow:false, font:{color:userProb!==undefined ? '#2980b9' : 'transparent',size:16}}
+    ]
+  };
+  Plotly.newPlot('venn-plot', [], layout, {displayModeBar: false, responsive: true});
+}
+
+function clearVenn() {
+  Plotly.purge('venn-plot');
+}
+
+newScenario(); 
 </script>
 </body>
 </html>
